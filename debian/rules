@@ -1,0 +1,35 @@
+#!/usr/bin/make -f
+
+export DH_VERBOSE = 1
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	:
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	python3 -m venv debian/.venv-test
+	debian/.venv-test/bin/pip install -q -r requirements-dev.txt
+	debian/.venv-test/bin/pip install -q -e .
+	debian/.venv-test/bin/pytest -q --cov-fail-under=0
+endif
+
+override_dh_auto_clean:
+	rm -rf debian/.venv-test
+	dh_auto_clean
+
+override_dh_auto_install:
+	:
+
+override_dh_install:
+	dh_install
+	install -D -m 644 debian/stars.sysusers \
+		debian/stars/usr/lib/sysusers.d/stars.conf
+
+override_dh_installsystemd:
+	:
+
+override_dh_installinit:
+	:

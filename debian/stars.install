@@ -1,0 +1,7 @@
+stars opt/stars/
+scripts opt/stars/
+requirements.txt opt/stars/
+pyproject.toml opt/stars/
+README.md opt/stars/
+bin/stars usr/bin/
+debian/stars.conf etc/stars/

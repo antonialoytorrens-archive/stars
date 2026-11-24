@@ -1,0 +1,182 @@
+/* Stars — minimal CSS. Light default; dark via prefers-color-scheme.
+   Nav sits at the end of the DOM (text browsers); CSS lifts it to the top. */
+
+:root {
+  color-scheme: light;
+  --bg: #f6f8fa;
+  --fg: #1f2328;
+  --muted: #656d76;
+  --border: #d0d7de;
+  --accent: #0969da;
+  --danger: #cf222e;
+  --surface: #ffffff;
+  --font: "IBM Plex Sans", "Source Sans 3", "Segoe UI", sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #0d1117;
+    --fg: #e6edf3;
+    --muted: #8b949e;
+    --border: #30363d;
+    --accent: #2f81f7;
+    --danger: #f85149;
+    --surface: #010409;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-code;
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font: 16px/1.5 var(--font);
+  color: #1f2328;
+  color: var(--fg);
+  background: #f6f8fa;
+  background: var(--bg);
+}
+
+body > header {
+  padding: 72px 1rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+body > header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+body > header a {
+  color: inherit;
+  text-decoration: none;
+}
+
+main {
+  max-width: 56rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+footer {
+  max-width: 56rem;
+  margin: 0 auto;
+  padding: 1rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.sitenav {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.sitenav p {
+  margin: 0;
+  max-width: 56rem;
+}
+
+.sitenav a,
+.navlink {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.sitenav a:hover,
+.navlink:hover {
+  text-decoration: underline;
+}
+
+form.inline {
+  display: inline;
+}
+
+button.linkish {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+a {
+  color: var(--accent);
+}
+
+.error {
+  color: var(--danger);
+}
+
+.flash {
+  list-style: none;
+  padding: 0.5rem 0.75rem;
+  margin: 0 0 1rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.sources {
+  list-style: none;
+  padding: 0;
+}
+
+.source {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.cat {
+  display: inline-block;
+  padding: 0.1rem 0.45rem;
+  margin-right: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 2em;
+  font-size: 0.85rem;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button.danger {
+  color: var(--danger);
+}
+
+input,
+select,
+textarea {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 0.25rem 0.4rem;
+}
+
+fieldset {
+  border: 1px solid var(--border);
+  margin: 1rem 0;
+}
+
+.pager a {
+  margin-right: 1rem;
+}

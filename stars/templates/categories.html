@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Categories · {{ app_name }}{% endblock %}
+{% block content %}
+<h2>Categories</h2>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<ul>
+{% for c in categories %}
+  <li>
+    <a href="{{ url_for('categories.edit', slug=c.slug) }}">{{ c.name }}</a>
+    {% if c.color %}<span class="cat cat-{{ c.slug }}">{{ c.color }}</span>{% endif %}
+    — {{ c.source_count }} source(s)
+    {% if c.description %}<br>{{ c.description }}{% endif %}
+  </li>
+{% endfor %}
+</ul>
+
+<h3>New category</h3>
+<form method="post">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p>
+    <label for="name">Name</label><br>
+    <input id="name" name="name" required>
+  </p>
+  <p>
+    <label for="description">Description</label><br>
+    <input id="description" name="description" size="50">
+  </p>
+  <p>
+    <label for="color">Color (#rrggbb)</label><br>
+    <input id="color" name="color" placeholder="#0969da">
+  </p>
+  <p><button type="submit">Create</button></p>
+</form>
+{% endblock %}

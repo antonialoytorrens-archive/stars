@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{% block title %}{{ app_name }}{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+{% if current_user %}
+<link rel="stylesheet" href="{{ url_for('categories.categories_css') }}">
+{% endif %}
+</head>
+<body>
+<header>
+  <h1><a href="{{ url_for('sources.index') if current_user else url_for('auth.login') }}">{{ app_name }}</a></h1>
+</header>
+<main>
+{% with messages = get_flashed_messages() %}
+  {% if messages %}
+  <ul class="flash">
+    {% for message in messages %}
+    <li>{{ message }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+{% endwith %}
+{% block content %}{% endblock %}
+</main>
+<footer>
+  <p>{% block footer %}Personal curated list · Software Heritage{% endblock %}</p>
+</footer>
+<nav class="sitenav" aria-label="Site">
+  <p>
+  {% if current_user %}
+    <a class="navlink" href="{{ url_for('sources.index') }}">Sources</a>
+    <span class="cw">&#160;|&#160;</span>
+    <a class="navlink" href="{{ url_for('sources.new') }}">New</a>
+    <span class="cw">&#160;|&#160;</span>
+    <a class="navlink" href="{{ url_for('categories.index') }}">Categories</a>
+    <span class="cw">&#160;|&#160;</span>
+    <a class="navlink" href="{{ url_for('export.awesome_md') }}">AWESOME.md</a>
+    <span class="cw">&#160;|&#160;</span>
+    <a class="navlink" href="{{ url_for('profile.profile') }}">{{ current_user }}</a>
+    <span class="cw">&#160;|&#160;</span>
+    <form class="inline" method="post" action="{{ url_for('auth.logout') }}">
+      <input type="hidden" name="csrf" value="{{ nav_csrf }}">
+      <button type="submit" class="linkish">Logout</button>
+    </form>
+  {% else %}
+    <a class="navlink" href="{{ url_for('auth.login') }}">Login</a>
+  {% endif %}
+  </p>
+</nav>
+</body>
+</html>

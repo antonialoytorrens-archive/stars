@@ -1,0 +1,5 @@
+flask>=3.0
+flask-session>=0.8
+cachelib>=0.13
+uvicorn>=0.30
+asgiref>=3.8

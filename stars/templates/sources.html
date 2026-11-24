@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Sources · {{ app_name }}{% endblock %}
+{% block content %}
+<h2>Sources</h2>
+<form method="get" class="filters" action="{{ url_for('sources.index') }}">
+  <p>
+    <label for="q">Search</label>
+    <input id="q" name="q" value="{{ q }}">
+    <label for="category">Category</label>
+    <select id="category" name="category">
+      <option value="">All</option>
+      <option value="{{ uncategorized }}" {% if category == uncategorized %}selected{% endif %}>Uncategorized</option>
+      {% for c in categories if c.slug != uncategorized %}
+      <option value="{{ c.slug }}" {% if category == c.slug %}selected{% endif %}>{{ c.name }}</option>
+      {% endfor %}
+    </select>
+    <label for="per_page">Per page</label>
+    <select id="per_page" name="per_page">
+      {% for n in per_page_options %}
+      <option value="{{ n }}" {% if result.per_page == n %}selected{% endif %}>{{ n }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Filter</button>
+  </p>
+</form>
+
+<p>{{ result.total }} source(s) · page {{ result.page }} / {{ result.pages }}</p>
+
+<form method="post">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="category" value="{{ category or '' }}">
+  <input type="hidden" name="q" value="{{ q }}">
+  <input type="hidden" name="page" value="{{ result.page }}">
+  <input type="hidden" name="per_page" value="{{ result.per_page }}">
+  <p>
+    <button type="submit" name="action" value="delete">Delete selected</button>
+    <label for="bulk_category">Add category</label>
+    <select id="bulk_category" name="bulk_category">
+      {% for c in categories if c.slug != uncategorized %}
+      <option value="{{ c.slug }}">{{ c.name }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" name="action" value="add_category">Apply</button>
+    <label><input type="checkbox" name="all_matching" value="1"> All matching filter</label>
+  </p>
+
+  <ul class="sources">
+  {% for item in result.entries %}
+    <li class="source">
+      <label>
+        <input type="checkbox" name="slug" value="{{ item.slug }}">
+        <strong><a href="{{ url_for('sources.edit', slug=item.slug) }}">{{ item.display_name }}</a></strong>
+      </label>
+      <br>
+      <a href="{{ item.original_url }}">{{ item.original_url }}</a>
+      {% if item.description %}<br>{{ item.description }}{% endif %}
+      <br>
+      {% for cat in item.categories %}
+        <span class="cat cat-{{ cat }}">{{ cat }}</span>
+      {% else %}
+        <span class="cat">uncategorized</span>
+      {% endfor %}
+      ·
+      {% if item.swh_status == swh_archived %}
+        <a href="{{ item.swh_browse }}">SWH archived</a>
+      {% elif item.swh_status == swh_not_found %}
+        SWH not found
+      {% else %}
+        SWH unchecked
+      {% endif %}
+    </li>
+  {% else %}
+    <li>No sources yet. <a href="{{ url_for('sources.new') }}">Add one</a>.</li>
+  {% endfor %}
+  </ul>
+</form>
+
+<p class="pager">
+  {% if result.page > 1 %}
+  <a href="{{ url_for('sources.index', category=category, q=q, page=result.page-1, per_page=result.per_page) }}">Previous</a>
+  {% endif %}
+  {% if result.page < result.pages %}
+  <a href="{{ url_for('sources.index', category=category, q=q, page=result.page+1, per_page=result.per_page) }}">Next</a>
+  {% endif %}
+</p>
+{% endblock %}

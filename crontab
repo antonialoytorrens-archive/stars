@@ -1,0 +1,8 @@
+# Stars — Software Heritage checker (install with: crontab crontab)
+# Adjust paths and user for your deployment.
+
+SHELL=/bin/sh
+PATH=/usr/local/bin:/usr/bin:/bin
+
+# Every hour
+0 * * * * cd /opt/stars && /usr/bin/python3 scripts/swh_checker.py >>/var/log/stars-swh.log 2>&1

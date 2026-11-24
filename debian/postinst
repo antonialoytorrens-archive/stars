@@ -1,0 +1,33 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+configure)
+	if command -v systemd-sysusers >/dev/null 2>&1; then
+		systemd-sysusers /usr/lib/sysusers.d/stars.conf || true
+	fi
+
+	if ! id stars >/dev/null 2>&1; then
+		adduser --system --group --home /var/lib/stars --no-create-home \
+			--disabled-login --gecos "Stars web service" stars || true
+	fi
+
+	install -d -o stars -g stars -m 0750 /var/lib/stars
+	install -d -o stars -g stars -m 0755 /opt/stars/data
+	install -d -o stars -g stars -m 0755 /opt/stars/public
+	chown root:stars /etc/stars/stars.conf 2>/dev/null || true
+	chmod 0640 /etc/stars/stars.conf 2>/dev/null || true
+
+	if [ ! -d /opt/stars/venv ]; then
+		python3 -m venv /opt/stars/venv
+		/opt/stars/venv/bin/pip install --upgrade pip
+		/opt/stars/venv/bin/pip install -r /opt/stars/requirements.txt
+		/opt/stars/venv/bin/pip install /opt/stars
+	fi
+	chown -R stars:stars /opt/stars/venv /opt/stars/data /opt/stars/public /var/lib/stars
+	;;
+esac
+
+#DEBHELPER#
+
+exit 0

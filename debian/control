@@ -1,0 +1,24 @@
+Source: stars
+Section: web
+Priority: optional
+Maintainer: Antoni Aloy Torrens <aaloytorrens@gmail.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+Homepage: https://github.com/AntoniAloy/stars
+
+Package: stars
+Architecture: all
+Depends: ${misc:Depends},
+         python3,
+         python3-venv,
+         python3-pip,
+         cron,
+         adduser
+Description: personal curated awesome list (Software Heritage)
+ Stars is a small personal Flask tool for curating a list of upstream
+ projects and checking them against the Software Heritage archive.
+ .
+ Uses SQLite, login-only auth (create the admin with create_user), and a
+ cron job for Software Heritage sweeps. Listens on 127.0.0.1:48889 by
+ default; put a reverse proxy in front for TLS.

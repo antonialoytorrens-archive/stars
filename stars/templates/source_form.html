@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if source else 'New' }} source · {{ app_name }}{% endblock %}
+{% block content %}
+<h2>{{ 'Edit source' if source else 'New source' }}</h2>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% if source and swh_label is defined %}
+<p>SWH: {{ swh_label }}{% if swh_browse %} · <a href="{{ swh_browse }}">browse</a>{% endif %}</p>
+{% endif %}
+<form method="post">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p>
+    <label for="original_url">URL</label><br>
+    <input id="original_url" name="original_url" value="{{ form.original_url }}" required size="60">
+  </p>
+  <p>
+    <label for="name">Display name (optional)</label><br>
+    <input id="name" name="name" value="{{ form.name }}" size="40">
+  </p>
+  <p>
+    <label for="description">Description</label><br>
+    <textarea id="description" name="description" rows="3" cols="60">{{ form.description }}</textarea>
+  </p>
+  <p>
+    <label for="notes">Notes</label><br>
+    <textarea id="notes" name="notes" rows="3" cols="60">{{ form.notes }}</textarea>
+  </p>
+  <fieldset>
+    <legend>Categories</legend>
+    {% for c in categories if c.slug != uncategorized %}
+    <label>
+      <input type="checkbox" name="categories" value="{{ c.slug }}"
+        {% if c.slug in form.categories %}checked{% endif %}>
+      {{ c.name }}
+    </label><br>
+    {% else %}
+    <p>No categories yet.</p>
+    {% endfor %}
+  </fieldset>
+  <p><button type="submit">Save</button></p>
+</form>
+{% if source %}
+<form method="post" onsubmit="return true;">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="_method" value="delete">
+  <p><button type="submit" class="danger">Delete</button></p>
+</form>
+{% endif %}
+{% endblock %}

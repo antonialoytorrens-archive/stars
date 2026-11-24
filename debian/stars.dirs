@@ -1,0 +1,6 @@
+opt/stars
+opt/stars/data
+opt/stars/public
+var/lib/stars
+etc/stars
+var/log

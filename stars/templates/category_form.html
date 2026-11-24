@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Edit category · {{ app_name }}{% endblock %}
+{% block content %}
+<h2>Edit category</h2>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<form method="post">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p>Slug: <code>{{ category.slug }}</code></p>
+  <p>
+    <label for="name">Name</label><br>
+    <input id="name" name="name" value="{{ category.name }}" required>
+  </p>
+  <p>
+    <label for="description">Description</label><br>
+    <input id="description" name="description" value="{{ category.description }}" size="50">
+  </p>
+  <p>
+    <label for="color">Color (#rrggbb)</label><br>
+    <input id="color" name="color" value="{{ category.color }}">
+  </p>
+  <p><button type="submit">Save</button></p>
+</form>
+{% if category.slug != uncategorized %}
+<form method="post">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="_method" value="delete">
+  <p><button type="submit" class="danger">Delete</button></p>
+</form>
+{% endif %}
+{% endblock %}
