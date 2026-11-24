@@ -43,7 +43,7 @@
     <a class="navlink" href="{{ url_for('profile.profile') }}">{{ current_user }}</a>
     <span class="cw">&#160;|&#160;</span>
     <form class="inline" method="post" action="{{ url_for('auth.logout') }}">
-      <input type="hidden" name="csrf" value="{{ nav_csrf }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button type="submit" class="linkish">Logout</button>
     </form>
   {% else %}

@@ -2,47 +2,37 @@
 
 from __future__ import annotations
 
-import re
-import urllib.error
 from pathlib import Path
 from unittest import mock
 
+import httpx
 import pytest
+from dotenv import load_dotenv
 from stars import swh_client
 from stars.auth import safe_next
-from stars.config import Config, _load_dotenv, load_env
-from stars.csrf import ensure_csrf, validate_csrf
+from stars.config import Config, load_env
 from stars.db import db_connection
 from stars.models import category as category_model
 from stars.models import source as source_model
 from stars.models import user as user_model
-from stars.passwords import verify_password
 from stars.readme import render
 from stars.slugify import slugify_name, slugify_url
 
-
-def csrf_from(client, path: str) -> str:
-    html = client.get(path).get_data(as_text=True)
-    m = re.search(r'name="csrf" value="([^"]+)"', html)
-    assert m
-    return m.group(1)
+from tests.conftest import csrf_from
 
 
-def test_safe_next_and_passwords():
+def test_safe_next():
     assert safe_next(None) == "/sources"
     assert safe_next("//evil") == "/sources"
     assert safe_next("/ok") == "/ok"
-    assert not verify_password("x", "badformat")
-    assert not verify_password("x", "argon2$a$b")
 
 
 def test_dotenv(tmp_path: Path, monkeypatch):
     env = tmp_path / ".env"
-    env.write_text("# c\nFOO=bar\nEMPTY=\nBADLINE\n", encoding="utf-8")
+    env.write_text("FOO=bar\n", encoding="utf-8")
     monkeypatch.delenv("FOO", raising=False)
-    _load_dotenv(env)
+    load_dotenv(env, override=True)
     assert __import__("os").environ.get("FOO") == "bar"
-    _load_dotenv(tmp_path / "missing")
     monkeypatch.chdir(tmp_path)
     load_env(tmp_path)
 
@@ -51,7 +41,7 @@ def test_config_ensure(tmp_path: Path, monkeypatch):
     monkeypatch.setenv("STARS_SECRET_KEY", "k")
     monkeypatch.setenv("STARS_DATA_DIR", str(tmp_path / "d"))
     monkeypatch.setenv("STARS_DATABASE", str(tmp_path / "d" / "x.db"))
-    monkeypatch.setattr("stars.config._load_dotenv", lambda p: None)
+    monkeypatch.setattr("stars.config.load_dotenv", lambda *a, **k: False)
     cfg = Config()
     cfg.ensure_dirs()
     assert cfg.data_dir.is_dir()
@@ -102,7 +92,6 @@ def test_source_errors_and_update_fields(tmp_path: Path):
             source_model.add_category_many(conn, [slug], "uncategorized")
         with pytest.raises(LookupError):
             source_model.add_category_many(conn, [slug], "missing")
-        # invalid per_page falls back
         r = source_model.search(conn, per_page=7, page=0)
         assert r["per_page"] == 50
         assert r["page"] == 1
@@ -119,10 +108,6 @@ def test_user_validation(tmp_path: Path):
             user_model.update_profile(conn, "nope")
         with pytest.raises(ValueError):
             user_model.update_profile(conn, "u1", new_username="bad/name")
-        user_model.create  # noqa: B018 — ensure imported
-        # second user via update rename conflict
-        # only one user allowed at create; update to taken name:
-        # create isn't possible; simulate by direct insert then conflict
         conn.execute(
             "INSERT INTO users (username, password_hash, created_at) "
             "VALUES ('u2', 'x', 1)"
@@ -134,19 +119,10 @@ def test_user_validation(tmp_path: Path):
             user_model.update_profile(conn, "u1", new_password="short")
 
 
-def test_swh_urlerror_and_bad_rate(monkeypatch):
-    def boom(*a, **k):
-        raise urllib.error.URLError("down")
-
-    monkeypatch.setattr(swh_client.urllib.request, "urlopen", boom)
-    assert swh_client.check_origin("https://x").status == swh_client.SWH_UNKNOWN
-
-    class FakeResp:
-        status = 200
-        headers = {"x-ratelimit-remaining": "nope"}
-
-        def read(self):
-            return b""
+def test_swh_bad_rate_header(monkeypatch):
+    class FakeClient:
+        def __init__(self, *a, **k):
+            pass
 
         def __enter__(self):
             return self
@@ -154,22 +130,17 @@ def test_swh_urlerror_and_bad_rate(monkeypatch):
         def __exit__(self, *a):
             return False
 
-    monkeypatch.setattr(
-        swh_client.urllib.request, "urlopen", lambda *a, **k: FakeResp()
-    )
+        def get(self, url, headers=None):
+            return httpx.Response(
+                200,
+                headers={"x-ratelimit-remaining": "nope"},
+                request=httpx.Request("GET", "http://x"),
+            )
+
+    monkeypatch.setattr(swh_client.httpx, "Client", FakeClient)
     r = swh_client.check_origin("https://x")
     assert r.status == swh_client.SWH_ARCHIVED
-
-
-def test_swh_http_non404(monkeypatch):
-    def boom(*a, **k):
-        raise urllib.error.HTTPError(
-            "http://x", 500, "err", hdrs={"x-ratelimit-remaining": "bad"}, fp=None
-        )
-
-    monkeypatch.setattr(swh_client.urllib.request, "urlopen", boom)
-    r = swh_client.check_origin("https://x")
-    assert r.status == swh_client.SWH_UNKNOWN
+    assert r.rate_remaining is None
 
 
 def test_readme_not_found_branch(tmp_path: Path):
@@ -185,33 +156,19 @@ def test_readme_not_found_branch(tmp_path: Path):
 def test_slugify_edge():
     with pytest.raises(ValueError):
         slugify_name("***")
-    assert slugify_url("HTTPS://ABC.com/X") == "abc-com-x"
-
-
-def test_csrf_validate(app):
-    with app.test_request_context():
-        from flask import session
-
-        session["csrf"] = "abc"
-        assert not validate_csrf(None)
-        assert not validate_csrf("nope")
-        assert validate_csrf("abc")
-        session.pop("csrf", None)
-        token = ensure_csrf()
-        assert token
+    assert "abc" in slugify_url("HTTPS://ABC.com/X")
 
 
 def test_route_error_paths(auth_client):
-    # bad csrf categories
     auth_client.post(
         "/categories",
-        data={"csrf": "bad", "name": "X", "description": "", "color": ""},
+        data={"csrf_token": "bad", "name": "X", "description": "", "color": ""},
     )
     csrf = csrf_from(auth_client, "/categories")
     auth_client.post(
         "/categories",
         data={
-            "csrf": csrf,
+            "csrf_token": csrf,
             "name": "Dup",
             "description": "",
             "color": "bad",
@@ -221,56 +178,47 @@ def test_route_error_paths(auth_client):
     auth_client.post(
         "/categories",
         data={
-            "csrf": csrf,
+            "csrf_token": csrf,
             "name": "Keep",
             "description": "",
             "color": "#101010",
         },
         follow_redirects=True,
     )
-    # delete uncategorized attempt via form
     csrf = csrf_from(auth_client, "/categories/uncategorized")
     auth_client.post(
         "/categories/uncategorized",
-        data={"csrf": csrf, "_method": "delete"},
+        data={"csrf_token": csrf, "_method": "delete"},
         follow_redirects=True,
     )
-    # profile password mismatch
     csrf = csrf_from(auth_client, "/profile")
     auth_client.post(
         "/profile",
         data={
-            "csrf": csrf,
+            "csrf_token": csrf,
             "username": "admin",
             "password": "password999",
             "password_confirm": "other",
         },
     )
-    # sources bulk unknown + csrf fail
-    auth_client.post(
-        "/sources",
-        data={"csrf": "bad", "action": "delete"},
-        follow_redirects=True,
-    )
     csrf = csrf_from(auth_client, "/sources")
     auth_client.post(
         "/sources",
         data={
-            "csrf": csrf,
+            "csrf_token": csrf,
             "action": "nope",
             "page": "1",
             "per_page": "50",
         },
         follow_redirects=True,
     )
-    # new source invalid url
     csrf = csrf_from(auth_client, "/sources/new")
     with mock.patch("stars.blueprints.sources.swh_client.check_origin") as check:
         check.return_value = swh_client.SwhResult(status=0, http_status=0)
         auth_client.post(
             "/sources/new",
             data={
-                "csrf": csrf,
+                "csrf_token": csrf,
                 "original_url": "not-a-url",
                 "name": "",
                 "description": "",

@@ -8,17 +8,19 @@ from pathlib import Path
 from cachelib.file import FileSystemCache
 from flask import Flask, render_template
 from flask_session import Session
+from flask_talisman import Talisman
 
-from stars import security
 from stars.auth import current_username
 from stars.config import Config
-from stars.csrf import ensure_csrf
 from stars.db import connect, init_schema
 from stars.db import init_app as init_db
+from stars.extensions import csrf, limiter
 
 
 def create_app(config: Config | None = None, *, testing: bool = False) -> Flask:
     cfg = config or Config()
+    if not testing:
+        cfg.require_secure_secret()
     cfg.ensure_dirs()
 
     app = Flask(
@@ -43,11 +45,35 @@ def create_app(config: Config | None = None, *, testing: bool = False) -> Flask:
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_NAME="stars_session",
         TESTING=testing,
+        WTF_CSRF_ENABLED=True,
+        WTF_CSRF_TIME_LIMIT=None,
+        RATELIMIT_ENABLED=not testing,
+        RATELIMIT_STORAGE_URI="memory://",
     )
 
     Session(app)
     init_db(app)
-    security.init_app(app)
+    csrf.init_app(app)
+    limiter.init_app(app)
+
+    Talisman(
+        app,
+        force_https=False,
+        force_https_permanent=False,
+        session_cookie_secure=False,
+        content_security_policy={
+            "default-src": "'self'",
+            "script-src": "'none'",
+            "object-src": "'none'",
+            "base-uri": "'none'",
+            "form-action": "'self'",
+            "frame-ancestors": "'none'",
+        },
+        content_security_policy_nonce_in=[],
+        frame_options="DENY",
+        referrer_policy="same-origin",
+        x_content_type_options=True,
+    )
 
     conn = connect(Path(app.config["DATABASE"]))
     try:
@@ -65,12 +91,7 @@ def create_app(config: Config | None = None, *, testing: bool = False) -> Flask:
 
     @app.context_processor
     def inject_nav():
-        try:
-            token = ensure_csrf()
-        except RuntimeError:
-            token = ""
         return {
-            "nav_csrf": token,
             "app_name": "Stars",
             "current_user": current_username(),
         }

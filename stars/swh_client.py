@@ -1,12 +1,11 @@
-"""Software Heritage API client (stdlib urllib)."""
+"""Software Heritage API client (httpx)."""
 
 from __future__ import annotations
 
-import contextlib
-import urllib.error
-import urllib.parse
-import urllib.request
 from dataclasses import dataclass
+from urllib.parse import quote
+
+import httpx
 
 SWH_API_BASE = "https://archive.softwareheritage.org/api/1"
 
@@ -23,7 +22,7 @@ class SwhResult:
 
 
 def browse_url(original_url: str) -> str:
-    enc = urllib.parse.quote(original_url, safe="")
+    enc = quote(original_url, safe="")
     return f"https://archive.softwareheritage.org/browse/origin/?origin_url={enc}"
 
 
@@ -32,43 +31,29 @@ def check_origin(
     bearer_token: str | None = None,
     timeout: float = 30.0,
 ) -> SwhResult:
-    enc = urllib.parse.quote(original_url, safe="")
+    enc = quote(original_url, safe="")
     url = f"{SWH_API_BASE}/origin/{enc}/get/"
     headers = {"Accept": "application/json", "User-Agent": "stars/0.1"}
     if bearer_token:
         headers["Authorization"] = f"Bearer {bearer_token}"
-    req = urllib.request.Request(url, headers=headers, method="GET")
     result = SwhResult()
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            result.http_status = resp.status
-            remaining = resp.headers.get("x-ratelimit-remaining")
-            if remaining is not None:
-                try:
-                    result.rate_remaining = int(remaining)
-                except ValueError:
-                    result.rate_remaining = None
-            if resp.status == 200:
-                result.status = SWH_ARCHIVED
-                # consume body
-                resp.read()
-            else:
-                result.status = SWH_UNKNOWN
-    except urllib.error.HTTPError as exc:
-        result.http_status = exc.code
-        remaining = exc.headers.get("x-ratelimit-remaining") if exc.headers else None
+        with httpx.Client(timeout=timeout, follow_redirects=True) as client:
+            resp = client.get(url, headers=headers)
+        result.http_status = resp.status_code
+        remaining = resp.headers.get("x-ratelimit-remaining")
         if remaining is not None:
             try:
                 result.rate_remaining = int(remaining)
             except ValueError:
                 result.rate_remaining = None
-        if exc.code == 404:
+        if resp.status_code == 200:
+            result.status = SWH_ARCHIVED
+        elif resp.status_code == 404:
             result.status = SWH_NOT_FOUND
-            with contextlib.suppress(Exception):
-                exc.read()
         else:
             result.status = SWH_UNKNOWN
-    except urllib.error.URLError:
+    except httpx.HTTPError:
         result.status = SWH_UNKNOWN
     return result
 

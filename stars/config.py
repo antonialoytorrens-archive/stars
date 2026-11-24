@@ -5,26 +5,28 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from dotenv import load_dotenv
 
-def _load_dotenv(path: Path) -> None:
-    if not path.is_file():
-        return
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, _, value = line.partition("=")
-        key = key.strip()
-        value = value.strip().strip("'").strip('"')
-        os.environ.setdefault(key, value)
+INSECURE_SECRET_KEYS = frozenset(
+    {
+        "",
+        "dev-insecure-key",
+        "change-me",
+        "please-change-me",
+        "test-secret",
+        "replace-with-a-long-random-secret",
+        "x",
+    }
+)
 
 
 def load_env(root: Path | None = None) -> None:
     root = root or Path.cwd()
-    _load_dotenv(root / ".env")
+    load_dotenv(root / ".env", override=False)
     conf = Path("/etc/stars/stars.conf")
     if conf.is_file():
-        _load_dotenv(conf)
+        # shell-style KEY=VAL; dotenv accepts the same for simple files
+        load_dotenv(conf, override=False)
 
 
 class Config:
@@ -50,3 +52,9 @@ class Config:
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.session_dir.mkdir(parents=True, exist_ok=True)
         self.export_path.parent.mkdir(parents=True, exist_ok=True)
+
+    def require_secure_secret(self) -> None:
+        if self.secret_key in INSECURE_SECRET_KEYS:
+            raise RuntimeError(
+                "STARS_SECRET_KEY is missing or insecure; set a strong secret"
+            )

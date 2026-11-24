@@ -2,15 +2,9 @@
 
 from __future__ import annotations
 
-import re
 from unittest import mock
 
-
-def csrf_from(client, path: str) -> str:
-    html = client.get(path).get_data(as_text=True)
-    m = re.search(r'name="csrf" value="([^"]+)"', html)
-    assert m, f"no csrf on {path}"
-    return m.group(1)
+from tests.conftest import csrf_from
 
 
 def test_login_required(client):
@@ -26,7 +20,7 @@ def test_login_fail_and_ok(client):
         data={
             "username": "admin",
             "password": "wrongwrong",
-            "csrf": csrf,
+            "csrf_token": csrf,
             "next": "/sources",
         },
     )
@@ -37,7 +31,7 @@ def test_login_fail_and_ok(client):
         data={
             "username": "admin",
             "password": "password123",
-            "csrf": csrf,
+            "csrf_token": csrf,
             "next": "/sources",
         },
         follow_redirects=False,
@@ -49,14 +43,14 @@ def test_csrf_rejected(auth_client):
     resp = auth_client.post(
         "/sources/new",
         data={
-            "csrf": "bad",
+            "csrf_token": "bad",
             "original_url": "https://example.com/a",
             "name": "",
             "description": "",
             "notes": "",
         },
     )
-    assert b"Invalid CSRF" in resp.data
+    assert resp.status_code == 400
 
 
 def test_source_crud_and_export(auth_client):
@@ -70,7 +64,7 @@ def test_source_crud_and_export(auth_client):
         resp = auth_client.post(
             "/sources/new",
             data={
-                "csrf": csrf,
+                "csrf_token": csrf,
                 "original_url": "https://github.com/example/proj",
                 "name": "Proj",
                 "description": "demo",
@@ -97,24 +91,24 @@ def test_categories_and_bulk(auth_client):
     auth_client.post(
         "/categories",
         data={
-            "csrf": csrf,
+            "csrf_token": csrf,
             "name": "Tools",
             "description": "t",
             "color": "#abcdef",
         },
         follow_redirects=True,
     )
-    csrf = csrf_from(auth_client, "/sources/new")
     with mock.patch("stars.blueprints.sources.swh_client.check_origin") as check:
         from stars import swh_client
 
-        check.return_value = swh_client.SwhResult(status=0, http_status=404)
-        check.return_value.status = swh_client.SWH_NOT_FOUND
+        check.return_value = swh_client.SwhResult(
+            status=swh_client.SWH_NOT_FOUND, http_status=404
+        )
         for i in range(3):
             auth_client.post(
                 "/sources/new",
                 data={
-                    "csrf": csrf_from(auth_client, "/sources/new"),
+                    "csrf_token": csrf_from(auth_client, "/sources/new"),
                     "original_url": f"https://example.com/p{i}",
                     "name": f"P{i}",
                     "description": "",
@@ -122,12 +116,11 @@ def test_categories_and_bulk(auth_client):
                 },
             )
     auth_client.get("/sources")
-    # bulk add category to all matching
     csrf = csrf_from(auth_client, "/sources")
     resp = auth_client.post(
         "/sources",
         data={
-            "csrf": csrf,
+            "csrf_token": csrf,
             "action": "add_category",
             "bulk_category": "tools",
             "all_matching": "1",
@@ -147,7 +140,7 @@ def test_profile_and_logout(auth_client):
     auth_client.post(
         "/profile",
         data={
-            "csrf": csrf,
+            "csrf_token": csrf,
             "username": "admin",
             "password": "",
             "password_confirm": "",
@@ -155,10 +148,15 @@ def test_profile_and_logout(auth_client):
         follow_redirects=True,
     )
     csrf = csrf_from(auth_client, "/sources")
-    # logout via form on any page - get sources for csrf in nav
     resp = auth_client.post(
         "/logout",
-        data={"csrf": csrf},
+        data={"csrf_token": csrf},
         follow_redirects=False,
     )
     assert resp.status_code in (302, 303)
+
+
+def test_security_headers(client):
+    resp = client.get("/login")
+    assert "Content-Security-Policy" in resp.headers
+    assert "script-src" in resp.headers["Content-Security-Policy"]

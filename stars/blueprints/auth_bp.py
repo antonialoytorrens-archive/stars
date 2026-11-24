@@ -4,9 +4,15 @@ from __future__ import annotations
 
 from flask import Blueprint, redirect, render_template, request, url_for
 
-from stars.auth import login_user, logout_user, require_auth, safe_next
-from stars.csrf import ensure_csrf, validate_csrf
+from stars.auth import (
+    current_username,
+    login_user,
+    logout_user,
+    require_auth,
+    safe_next,
+)
 from stars.db import get_db
+from stars.extensions import limiter
 from stars.models import user as user_model
 
 bp = Blueprint("auth", __name__)
@@ -14,32 +20,19 @@ bp = Blueprint("auth", __name__)
 
 @bp.get("/login")
 def login():
-    if (
-        request.args.get("next") is None
-        and __import__("stars.auth", fromlist=["current_username"]).current_username()
-    ):
-        return redirect(url_for("sources.index"))
-    from stars.auth import current_username
-
-    if current_username() and user_model.get(get_db(), current_username()):
+    username = current_username()
+    if username and user_model.get(get_db(), username):
         return redirect(url_for("sources.index"))
     return render_template(
         "login.html",
-        csrf=ensure_csrf(),
         next=request.args.get("next", "/sources"),
         error=None,
     )
 
 
 @bp.post("/login")
+@limiter.limit("10 per minute")
 def login_post():
-    if not validate_csrf(request.form.get("csrf")):
-        return render_template(
-            "login.html",
-            csrf=ensure_csrf(),
-            next=request.form.get("next", "/sources"),
-            error="Invalid CSRF token",
-        ), 400
     username = (request.form.get("username") or "").strip()
     password = request.form.get("password") or ""
     nxt = safe_next(request.form.get("next"))
@@ -48,7 +41,6 @@ def login_post():
         return redirect(nxt)
     return render_template(
         "login.html",
-        csrf=ensure_csrf(),
         next=nxt,
         error="Invalid username or password",
     ), 401

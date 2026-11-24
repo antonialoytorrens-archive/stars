@@ -13,7 +13,6 @@ from flask import (
 )
 
 from stars.auth import require_auth
-from stars.csrf import ensure_csrf, validate_csrf
 from stars.db import UNCATEGORIZED, get_db
 from stars.models import category as category_model
 
@@ -35,23 +34,19 @@ def index():
     conn = get_db()
     error = None
     if request.method == "POST":
-        if not validate_csrf(request.form.get("csrf")):
-            error = "Invalid CSRF token"
-        else:
-            try:
-                category_model.create(
-                    conn,
-                    name=request.form.get("name") or "",
-                    description=request.form.get("description") or "",
-                    color=request.form.get("color") or "",
-                )
-                flash("Category created")
-                return redirect(url_for("categories.index"))
-            except ValueError as exc:
-                error = str(exc)
+        try:
+            category_model.create(
+                conn,
+                name=request.form.get("name") or "",
+                description=request.form.get("description") or "",
+                color=request.form.get("color") or "",
+            )
+            flash("Category created")
+            return redirect(url_for("categories.index"))
+        except ValueError as exc:
+            error = str(exc)
     return render_template(
         "categories.html",
-        csrf=ensure_csrf(),
         categories=category_model.list_all(conn),
         uncategorized=UNCATEGORIZED,
         error=error,
@@ -67,9 +62,7 @@ def edit(slug: str):
         return render_template("error.html", message="Category not found"), 404
     error = None
     if request.method == "POST":
-        if not validate_csrf(request.form.get("csrf")):
-            error = "Invalid CSRF token"
-        elif request.form.get("_method") == "delete":
+        if request.form.get("_method") == "delete":
             try:
                 category_model.delete(conn, slug)
                 flash("Category deleted")
@@ -92,7 +85,6 @@ def edit(slug: str):
                 cat = category_model.get(conn, slug)
     return render_template(
         "category_form.html",
-        csrf=ensure_csrf(),
         category=cat,
         uncategorized=UNCATEGORIZED,
         error=error,

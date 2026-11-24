@@ -7,7 +7,7 @@
 <p>SWH: {{ swh_label }}{% if swh_browse %} · <a href="{{ swh_browse }}">browse</a>{% endif %}</p>
 {% endif %}
 <form method="post">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <p>
     <label for="original_url">URL</label><br>
     <input id="original_url" name="original_url" value="{{ form.original_url }}" required size="60">
@@ -40,7 +40,7 @@
 </form>
 {% if source %}
 <form method="post" onsubmit="return true;">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="_method" value="delete">
   <p><button type="submit" class="danger">Delete</button></p>
 </form>

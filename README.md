@@ -1,8 +1,7 @@
 # Stars
 
 Personal tool for curating an awesome list of upstream projects, checked
-against [Software Heritage](https://www.softwareheritage.org/). Python / Flask /
-SQLite.
+against [Software Heritage](https://www.softwareheritage.org/).
 
 ## Quick start
 
@@ -11,7 +10,7 @@ python3 -m venv .venv
 . .venv/bin/activate
 pip install -r requirements-dev.txt
 pip install -e .
-cp .env.example .env
+cp .env.example .env   # and modify .env accordingly
 python scripts/create_user.py admin
 make run
 ```
@@ -33,13 +32,7 @@ Open `http://127.0.0.1:48889/login`.
 
 ## Cron
 
-See [`crontab`](crontab). The Debian package installs `/etc/cron.d/stars`.
-
-## Layout
-
-- `stars/` — Flask app (SQLite under `data/stars.db`)
-- `scripts/` — `create_user`, `swh_checker`, `export_awesome`
-- `debian/` — packaging (system user `stars`, no systemd units)
+The `crontab` file refreshes Software Heritage status across newly listed software.
 
 ## License
 

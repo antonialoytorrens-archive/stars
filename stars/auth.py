@@ -21,9 +21,6 @@ def current_username() -> str | None:
 def login_user(username: str) -> None:
     session.clear()
     session["user"] = username
-    from stars.csrf import ensure_csrf
-
-    ensure_csrf()
 
 
 def logout_user() -> None:

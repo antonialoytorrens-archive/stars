@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 import time
 
-from stars.passwords import hash_password, verify_password
+from werkzeug.security import check_password_hash, generate_password_hash
 
 
 def count(conn: sqlite3.Connection) -> int:
@@ -29,7 +29,7 @@ def create(conn: sqlite3.Connection, username: str, password: str) -> None:
         raise ValueError("invalid username")
     conn.execute(
         "INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)",
-        (username, hash_password(password), int(time.time())),
+        (username, generate_password_hash(password), int(time.time())),
     )
     conn.commit()
 
@@ -38,7 +38,7 @@ def authenticate(conn: sqlite3.Connection, username: str, password: str) -> bool
     row = get(conn, username)
     if row is None:
         return False
-    return verify_password(password, row["password_hash"])
+    return check_password_hash(row["password_hash"], password)
 
 
 def update_profile(
@@ -67,7 +67,7 @@ def update_profile(
             raise ValueError("password must be at least 8 characters")
         conn.execute(
             "UPDATE users SET password_hash = ? WHERE username = ?",
-            (hash_password(new_password), username),
+            (generate_password_hash(new_password), username),
         )
     conn.commit()
     return username

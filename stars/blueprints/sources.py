@@ -14,7 +14,6 @@ from flask import (
 
 from stars import swh_client
 from stars.auth import require_auth
-from stars.csrf import ensure_csrf, validate_csrf
 from stars.db import UNCATEGORIZED, get_db
 from stars.models import category as category_model
 from stars.models import source as source_model
@@ -51,9 +50,6 @@ def index():
         per_page = source_model.DEFAULT_PER_PAGE
 
     if request.method == "POST":
-        if not validate_csrf(request.form.get("csrf")):
-            flash("Invalid CSRF token")
-            return redirect(url_for("sources.index"))
         action = request.form.get("action")
         all_matching = request.form.get("all_matching") == "1"
         selected = request.form.getlist("slug")
@@ -94,7 +90,6 @@ def index():
 
     return render_template(
         "sources.html",
-        csrf=ensure_csrf(),
         result=result,
         categories=category_model.list_all(conn),
         category=category,
@@ -126,26 +121,22 @@ def new():
             "notes": request.form.get("notes") or "",
             "categories": request.form.getlist("categories"),
         }
-        if not validate_csrf(request.form.get("csrf")):
-            error = "Invalid CSRF token"
-        else:
-            try:
-                slug = source_model.create(
-                    conn,
-                    form["original_url"],
-                    name=form["name"],
-                    description=form["description"],
-                    notes=form["notes"],
-                    categories=form["categories"],
-                )
-                _sync_swh(conn, form["original_url"].strip())
-                flash("Source created")
-                return redirect(url_for("sources.edit", slug=slug))
-            except ValueError as exc:
-                error = str(exc)
+        try:
+            slug = source_model.create(
+                conn,
+                form["original_url"],
+                name=form["name"],
+                description=form["description"],
+                notes=form["notes"],
+                categories=form["categories"],
+            )
+            _sync_swh(conn, form["original_url"].strip())
+            flash("Source created")
+            return redirect(url_for("sources.edit", slug=slug))
+        except ValueError as exc:
+            error = str(exc)
     return render_template(
         "source_form.html",
-        csrf=ensure_csrf(),
         source=None,
         form=form,
         categories=category_model.list_all(conn),
@@ -170,41 +161,37 @@ def edit(slug: str):
         "categories": source_model.categories_for(conn, slug),
     }
     if request.method == "POST":
-        if not validate_csrf(request.form.get("csrf")):
-            error = "Invalid CSRF token"
-        elif request.form.get("_method") == "delete":
+        if request.form.get("_method") == "delete":
             source_model.delete(conn, slug)
             flash("Source deleted")
             return redirect(url_for("sources.index"))
-        else:
-            form = {
-                "original_url": request.form.get("original_url") or "",
-                "name": request.form.get("name") or "",
-                "description": request.form.get("description") or "",
-                "notes": request.form.get("notes") or "",
-                "categories": request.form.getlist("categories"),
-            }
-            try:
-                old_url = row["original_url"]
-                new_slug = source_model.update(
-                    conn,
-                    slug,
-                    original_url=form["original_url"],
-                    name=form["name"],
-                    description=form["description"],
-                    notes=form["notes"],
-                    categories=form["categories"],
-                )
-                if form["original_url"].strip() != old_url:
-                    _sync_swh(conn, form["original_url"].strip())
-                flash("Source updated")
-                return redirect(url_for("sources.edit", slug=new_slug))
-            except (ValueError, LookupError) as exc:
-                error = str(exc)
+        form = {
+            "original_url": request.form.get("original_url") or "",
+            "name": request.form.get("name") or "",
+            "description": request.form.get("description") or "",
+            "notes": request.form.get("notes") or "",
+            "categories": request.form.getlist("categories"),
+        }
+        try:
+            old_url = row["original_url"]
+            new_slug = source_model.update(
+                conn,
+                slug,
+                original_url=form["original_url"],
+                name=form["name"],
+                description=form["description"],
+                notes=form["notes"],
+                categories=form["categories"],
+            )
+            if form["original_url"].strip() != old_url:
+                _sync_swh(conn, form["original_url"].strip())
+            flash("Source updated")
+            return redirect(url_for("sources.edit", slug=new_slug))
+        except (ValueError, LookupError) as exc:
+            error = str(exc)
     status = swh_cache.status_for(conn, form["original_url"])
     return render_template(
         "source_form.html",
-        csrf=ensure_csrf(),
         source=row,
         form=form,
         categories=category_model.list_all(conn),

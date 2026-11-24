@@ -35,7 +35,7 @@ CMD set -e; \
     test -x /usr/bin/stars; \
     test -d /opt/stars/venv; \
     test -f /etc/cron.d/stars; \
-    sed -i 's/please-change-me/docker-test-secret/' /etc/stars/stars.conf; \
+    sed -i 's/please-change-me/docker-test-secret-key-32chars-min/' /etc/stars/stars.conf; \
     . /etc/stars/stars.conf; \
     export STARS_SECRET_KEY STARS_DATA_DIR STARS_DATABASE EXPORT_PATH; \
     /opt/stars/venv/bin/python /opt/stars/scripts/create_user.py admin --password password123; \

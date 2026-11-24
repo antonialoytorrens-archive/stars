@@ -5,14 +5,11 @@ from __future__ import annotations
 import re
 from unittest import mock
 
-from stars import swh_client
+import pytest
+from stars import create_app, swh_client
+from stars.config import Config
 
-
-def csrf_from(client, path: str) -> str:
-    html = client.get(path).get_data(as_text=True)
-    m = re.search(r'name="csrf" value="([^"]+)"', html)
-    assert m
-    return m.group(1)
+from tests.conftest import csrf_from
 
 
 def test_category_edit_delete_and_source_edit(auth_client):
@@ -20,7 +17,7 @@ def test_category_edit_delete_and_source_edit(auth_client):
     auth_client.post(
         "/categories",
         data={
-            "csrf": csrf,
+            "csrf_token": csrf,
             "name": "Audio",
             "description": "sound",
             "color": "#112233",
@@ -31,7 +28,7 @@ def test_category_edit_delete_and_source_edit(auth_client):
     auth_client.post(
         "/categories/audio",
         data={
-            "csrf": csrf,
+            "csrf_token": csrf,
             "name": "Audio libs",
             "description": "sound",
             "color": "#445566",
@@ -49,7 +46,7 @@ def test_category_edit_delete_and_source_edit(auth_client):
         auth_client.post(
             "/sources/new",
             data={
-                "csrf": csrf,
+                "csrf_token": csrf,
                 "original_url": "https://example.org/mod",
                 "name": "Mod",
                 "description": "d",
@@ -62,7 +59,6 @@ def test_category_edit_delete_and_source_edit(auth_client):
     listing = auth_client.get("/sources")
     assert b"example.org/mod" in listing.data
 
-    # find slug from edit link
     m = re.search(rb'href="/sources/([^"]+)"', listing.data)
     assert m
     slug = m.group(1).decode()
@@ -74,7 +70,7 @@ def test_category_edit_delete_and_source_edit(auth_client):
         auth_client.post(
             f"/sources/{slug}",
             data={
-                "csrf": csrf,
+                "csrf_token": csrf,
                 "original_url": "https://example.org/mod2",
                 "name": "Mod2",
                 "description": "d2",
@@ -84,12 +80,11 @@ def test_category_edit_delete_and_source_edit(auth_client):
             follow_redirects=True,
         )
 
-    # bulk delete all matching
     csrf = csrf_from(auth_client, "/sources")
     auth_client.post(
         "/sources",
         data={
-            "csrf": csrf,
+            "csrf_token": csrf,
             "action": "delete",
             "all_matching": "1",
             "q": "mod",
@@ -100,11 +95,10 @@ def test_category_edit_delete_and_source_edit(auth_client):
         follow_redirects=True,
     )
 
-    # delete category
     csrf = csrf_from(auth_client, "/categories/audio")
     auth_client.post(
         "/categories/audio",
-        data={"csrf": csrf, "_method": "delete"},
+        data={"csrf_token": csrf, "_method": "delete"},
         follow_redirects=True,
     )
     assert auth_client.get("/categories/audio").status_code == 404
@@ -135,3 +129,18 @@ def test_cli_help():
         main([])
     except SystemExit as exc:
         assert exc.code != 0
+
+
+def test_insecure_secret_rejected(tmp_path, monkeypatch):
+    monkeypatch.setenv("STARS_SECRET_KEY", "dev-insecure-key")
+    monkeypatch.setenv("STARS_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("STARS_DATABASE", str(tmp_path / "x.db"))
+    monkeypatch.setattr("stars.config.load_dotenv", lambda *a, **k: False)
+    cfg = Config()
+    cfg.data_dir = tmp_path
+    cfg.database = tmp_path / "x.db"
+    cfg.session_dir = tmp_path / "sessions"
+    cfg.export_path = tmp_path / "out.md"
+    cfg.secret_key = "dev-insecure-key"
+    with pytest.raises(RuntimeError):
+        create_app(cfg, testing=False)

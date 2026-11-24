@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import httpx
 from stars import swh_client
 from stars.config import Config
 from stars.db import db_connection
@@ -13,13 +14,19 @@ from stars.models import swh_cache
 from stars.readme import render, write_export
 
 
-def test_swh_client_http(monkeypatch):
-    class FakeResp:
-        status = 200
-        headers = {"x-ratelimit-remaining": "10"}
+def _fake_response(status_code: int, remaining: str | None = "10"):
+    headers = {}
+    if remaining is not None:
+        headers["x-ratelimit-remaining"] = remaining
+    return httpx.Response(
+        status_code, headers=headers, request=httpx.Request("GET", "http://x")
+    )
 
-        def read(self):
-            return b"{}"
+
+def test_swh_client_http(monkeypatch):
+    class FakeClient:
+        def __init__(self, *a, **k):
+            pass
 
         def __enter__(self):
             return self
@@ -27,11 +34,10 @@ def test_swh_client_http(monkeypatch):
         def __exit__(self, *a):
             return False
 
-    monkeypatch.setattr(
-        swh_client.urllib.request,
-        "urlopen",
-        lambda *a, **k: FakeResp(),
-    )
+        def get(self, url, headers=None):
+            return _fake_response(200)
+
+    monkeypatch.setattr(swh_client.httpx, "Client", FakeClient)
     r = swh_client.check_origin("https://example.com/x", bearer_token="t")
     assert r.status == swh_client.SWH_ARCHIVED
     assert "softwareheritage.org" in swh_client.browse_url("https://example.com/x")
@@ -39,16 +45,40 @@ def test_swh_client_http(monkeypatch):
 
 
 def test_swh_client_404(monkeypatch):
-    import urllib.error
+    class FakeClient:
+        def __init__(self, *a, **k):
+            pass
 
-    def boom(*a, **k):
-        raise urllib.error.HTTPError(
-            "http://x", 404, "no", hdrs={"x-ratelimit-remaining": "5"}, fp=None
-        )
+        def __enter__(self):
+            return self
 
-    monkeypatch.setattr(swh_client.urllib.request, "urlopen", boom)
+        def __exit__(self, *a):
+            return False
+
+        def get(self, url, headers=None):
+            return _fake_response(404, "5")
+
+    monkeypatch.setattr(swh_client.httpx, "Client", FakeClient)
     r = swh_client.check_origin("https://example.com/missing")
     assert r.status == swh_client.SWH_NOT_FOUND
+
+
+def test_swh_client_network_error(monkeypatch):
+    class FakeClient:
+        def __init__(self, *a, **k):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def get(self, url, headers=None):
+            raise httpx.ConnectError("down")
+
+    monkeypatch.setattr(swh_client.httpx, "Client", FakeClient)
+    assert swh_client.check_origin("https://x").status == swh_client.SWH_UNKNOWN
 
 
 def test_readme_and_export(tmp_path: Path):
