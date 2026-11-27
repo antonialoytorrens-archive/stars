@@ -25,7 +25,6 @@ def load_env(root: Path | None = None) -> None:
     load_dotenv(root / ".env", override=False)
     conf = Path("/etc/stars/stars.conf")
     if conf.is_file():
-        # shell-style KEY=VAL; dotenv accepts the same for simple files
         load_dotenv(conf, override=False)
 
 

@@ -2,31 +2,27 @@ PYTHON ?= python3
 HOST ?= 127.0.0.1
 PORT ?= 48889
 SRC = stars scripts tests
+export PYTHONPATH := $(CURDIR)$(if $(PYTHONPATH),:$(PYTHONPATH))
 
 ifneq (,$(wildcard .env))
 include .env
 export
 endif
 
-.PHONY: help install format lint test coverage run create-user swh-checker export \
-	sonarqube clean deb docker-debtest perf check
+.PHONY: help format lint test coverage run create-user swh-checker export \
+	sonarqube clean docker docker-test perf check
 
 help:
 	@echo "Stars make targets:"
-	@echo "  install         pip install -e . and requirements-dev"
-	@echo "  format / lint   ruff"
+	@echo "  format / lint   ruff (optional; not in Debian archive)"
 	@echo "  test / coverage pytest (+ cov fail-under 90)"
 	@echo "  perf            performance sanity test"
 	@echo "  run             uvicorn on $(HOST):$(PORT)"
 	@echo "  create-user / swh-checker / export"
-	@echo "  sonarqube       coverage xml + pysonar"
-	@echo "  deb             dpkg-buildpackage"
-	@echo "  docker-debtest  build and install .deb in Docker"
+	@echo "  sonarqube       coverage xml + pysonar (optional)"
+	@echo "  docker          docker compose up --build app"
+	@echo "  docker-test     docker compose --profile test run --rm test"
 	@echo "  check           format-check + lint + coverage + perf"
-
-install:
-	$(PYTHON) -m pip install -r requirements-dev.txt
-	$(PYTHON) -m pip install -e .
 
 format:
 	ruff check --fix $(SRC)
@@ -48,7 +44,7 @@ perf:
 	$(PYTHON) -m pytest tests/test_perf.py -v
 
 run:
-	uvicorn stars.asgi:app --host $(HOST) --port $(PORT) --workers 1
+	$(PYTHON) -m uvicorn stars.asgi:app --host $(HOST) --port $(PORT) --workers 1
 
 create-user:
 	$(PYTHON) scripts/create_user.py
@@ -72,9 +68,9 @@ clean:
 	rm -rf .coverage .ruff_cache .pytest_cache *.egg-info dist build
 	rm -f reports/coverage.xml
 
-deb:
-	dpkg-buildpackage -us -uc -b
+docker:
+	docker compose up --build app
 
-docker-debtest:
-	docker build -f Dockerfile.debtest -t stars-debtest .
-	docker run --rm stars-debtest
+docker-test:
+	docker compose build app
+	docker compose --profile test run --rm test

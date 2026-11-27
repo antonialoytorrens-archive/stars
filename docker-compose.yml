@@ -1,0 +1,26 @@
+services:
+  app:
+    build: .
+    image: stars-dev
+    ports:
+      - "48889:48889"
+    volumes:
+      - .:/app
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PYTHONPATH: /app
+      STARS_BIND: 0.0.0.0
+      STARS_PORT: "48889"
+      STARS_SECRET_KEY: ${STARS_SECRET_KEY:-dev-secret-change-me-at-least-32chars}
+
+  test:
+    image: stars-dev
+    volumes:
+      - .:/app
+    environment:
+      PYTHONPATH: /app
+    command: ["python3", "-m", "pytest"]
+    profiles:
+      - test

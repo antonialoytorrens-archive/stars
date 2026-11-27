@@ -4,8 +4,8 @@ set -e
 [ -f /etc/stars/stars.conf ] && . /etc/stars/stars.conf
 export STARS_SECRET_KEY STARS_BIND STARS_PORT STARS_DATA_DIR STARS_DATABASE
 export SWH_API_TOKEN EXPORT_PATH
+export PYTHONPATH="${PYTHONPATH:-/opt/stars}"
 BIND="${STARS_BIND:-127.0.0.1}"
 PORT="${STARS_PORT:-48889}"
-VENV="${STARS_VENV:-/opt/stars/venv}"
 cd /opt/stars
-exec "$VENV/bin/uvicorn" stars.asgi:app --host "$BIND" --port "$PORT" --workers 1
+exec python3 -m uvicorn stars.asgi:app --host "$BIND" --port "$PORT" --workers 1
