@@ -248,7 +248,7 @@ def test_swh_checker_rate_stop(tmp_path: Path, monkeypatch):
     cfg.database = db
     cfg.session_dir = tmp_path / "s"
     cfg.swh_api_token = None
-    cfg.export_path = tmp_path / "a.md"
+    cfg.export_dir = tmp_path / "public"
     cfg.session_lifetime_seconds = 1
 
     monkeypatch.setattr(swh_checker, "Config", lambda: cfg)

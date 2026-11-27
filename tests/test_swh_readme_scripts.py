@@ -11,7 +11,8 @@ from stars.db import db_connection
 from stars.models import category as category_model
 from stars.models import source as source_model
 from stars.models import swh_cache
-from stars.readme import render, write_export
+from stars.models import user as user_model
+from stars.readme import render, render_sql, write_exports
 
 
 def _fake_response(status_code: int, remaining: str | None = "10"):
@@ -83,7 +84,7 @@ def test_swh_client_network_error(monkeypatch):
 
 def test_readme_and_export(tmp_path: Path):
     db = tmp_path / "t.db"
-    out = tmp_path / "AWESOME.md"
+    export_dir = tmp_path / "public"
     with db_connection(db) as conn:
         category_model.create(conn, "Game", color="#123456")
         source_model.create(
@@ -100,8 +101,53 @@ def test_readme_and_export(tmp_path: Path):
         assert "Awesome Mirrors" in text
         assert "foo/bar" in text
         assert "Uncategorized" in text
-        write_export(conn, out)
-    assert out.is_file()
+        md_path, sql_path = write_exports(conn, export_dir)
+    assert md_path.is_file()
+    assert sql_path.is_file()
+
+
+def test_sql_export_excludes_users_and_roundtrips(tmp_path: Path):
+    src_db = tmp_path / "src.db"
+    dst_db = tmp_path / "dst.db"
+    export_dir = tmp_path / "public"
+
+    with db_connection(src_db) as conn:
+        user_model.create(conn, "admin", "password123")
+        category_model.create(conn, "Tools", description="t", color="#abcdef")
+        source_model.create(
+            conn,
+            "https://github.com/acme/widget",
+            name="Widget",
+            description="a tool",
+            notes="note's ok",
+            categories=["tools"],
+        )
+        swh_cache.set_status(
+            conn, "https://github.com/acme/widget", swh_client.SWH_ARCHIVED
+        )
+        sql = render_sql(conn)
+        md_path, sql_path = write_exports(conn, export_dir)
+
+    assert "INSERT INTO users" not in sql
+    assert "password_hash" not in sql
+    assert "note''s ok" in sql
+    assert md_path.is_file() and sql_path.is_file()
+    assert sql_path.read_text(encoding="utf-8") == sql
+
+    with db_connection(dst_db) as conn:
+        user_model.create(conn, "other", "different-pass")
+        conn.executescript(sql)
+        sources = source_model.list_all(conn)
+        assert len(sources) == 1
+        assert sources[0]["original_url"] == "https://github.com/acme/widget"
+        assert sources[0]["notes"] == "note's ok"
+        cats = source_model.categories_for(conn, sources[0]["slug"])
+        assert cats == ["tools"]
+        assert user_model.get(conn, "other") is not None
+        assert user_model.get(conn, "admin") is None
+        cache = swh_cache.get(conn, "https://github.com/acme/widget")
+        assert cache is not None
+        assert int(cache["status"]) == swh_client.SWH_ARCHIVED
 
 
 def test_create_user_script(tmp_path: Path, monkeypatch):
@@ -117,16 +163,17 @@ def test_create_user_script(tmp_path: Path, monkeypatch):
 
 
 def test_export_and_swh_scripts(tmp_path: Path, monkeypatch):
-    from scripts import export_awesome, swh_checker
+    from scripts import export_stars, swh_checker
 
     db = tmp_path / "stars.db"
     cfg = _cfg(tmp_path, db)
     with db_connection(db) as conn:
         source_model.create(conn, "https://example.com/z")
 
-    monkeypatch.setattr(export_awesome, "Config", lambda: cfg)
-    assert export_awesome.main(["-o", str(tmp_path / "out.md")]) == 0
-    assert (tmp_path / "out.md").is_file()
+    monkeypatch.setattr(export_stars, "Config", lambda: cfg)
+    assert export_stars.main(["-o", str(tmp_path / "out")]) == 0
+    assert (tmp_path / "out" / "stars.md").is_file()
+    assert (tmp_path / "out" / "stars.sql").is_file()
 
     class R:
         status = swh_client.SWH_ARCHIVED
@@ -147,6 +194,6 @@ def _cfg(tmp_path: Path, db: Path) -> Config:
     cfg.database = db
     cfg.session_dir = tmp_path / "sessions"
     cfg.swh_api_token = None
-    cfg.export_path = tmp_path / "AWESOME.md"
+    cfg.export_dir = tmp_path / "public"
     cfg.session_lifetime_seconds = 3600
     return cfg

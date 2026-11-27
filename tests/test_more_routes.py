@@ -142,7 +142,7 @@ def test_insecure_secret_rejected(tmp_path, monkeypatch):
     cfg.data_dir = tmp_path
     cfg.database = tmp_path / "x.db"
     cfg.session_dir = tmp_path / "sessions"
-    cfg.export_path = tmp_path / "out.md"
+    cfg.export_dir = tmp_path / "public"
     cfg.secret_key = "dev-insecure-key"
     with pytest.raises(RuntimeError):
         create_app(cfg, testing=False)

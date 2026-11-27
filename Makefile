@@ -1,6 +1,8 @@
 PYTHON ?= python3
 HOST ?= 127.0.0.1
 PORT ?= 48889
+STARS_DATABASE ?= data/stars.db
+EXPORT_DIR ?= public
 SRC = stars scripts tests
 export PYTHONPATH := $(CURDIR)$(if $(PYTHONPATH),:$(PYTHONPATH))
 
@@ -10,7 +12,7 @@ export
 endif
 
 .PHONY: help format lint test coverage run create-user swh-checker export \
-	sonarqube clean docker docker-test perf check
+	import-sql sonarqube clean docker docker-test perf check
 
 help:
 	@echo "Stars make targets:"
@@ -18,7 +20,7 @@ help:
 	@echo "  test / coverage pytest (+ cov fail-under 90)"
 	@echo "  perf            performance sanity test"
 	@echo "  run             uvicorn on $(HOST):$(PORT)"
-	@echo "  create-user / swh-checker / export"
+	@echo "  create-user / swh-checker / export / import-sql"
 	@echo "  sonarqube       coverage xml + pysonar (optional)"
 	@echo "  docker          docker compose up --build app"
 	@echo "  docker-test     docker compose --profile test run --rm test"
@@ -53,7 +55,10 @@ swh-checker:
 	$(PYTHON) scripts/swh_checker.py
 
 export:
-	$(PYTHON) scripts/export_awesome.py
+	$(PYTHON) scripts/export_stars.py
+
+import-sql:
+	sqlite3 "$(STARS_DATABASE)" < "$(EXPORT_DIR)/stars.sql"
 
 sonarqube: coverage
 	pysonar \

@@ -36,13 +36,13 @@ def app(data_dir: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("STARS_SECRET_KEY", "test-secret-for-unit-tests-only")
     monkeypatch.setenv("STARS_DATA_DIR", str(data_dir))
     monkeypatch.setenv("STARS_DATABASE", str(data_dir / "stars.db"))
-    monkeypatch.setenv("EXPORT_PATH", str(data_dir / "AWESOME.md"))
+    monkeypatch.setenv("EXPORT_DIR", str(data_dir / "public"))
     monkeypatch.setattr("stars.config.load_dotenv", lambda *a, **k: False)
     cfg = Config()
     cfg.data_dir = data_dir
     cfg.database = data_dir / "stars.db"
     cfg.session_dir = data_dir / "sessions"
-    cfg.export_path = data_dir / "AWESOME.md"
+    cfg.export_dir = data_dir / "public"
     cfg.secret_key = "test-secret-for-unit-tests-only"
     application = create_app(cfg, testing=True)
     with db_connection(cfg.database) as conn:

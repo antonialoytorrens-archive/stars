@@ -40,9 +40,7 @@ class Config:
         ).resolve()
         self.session_dir = self.data_dir / "sessions"
         self.swh_api_token = os.environ.get("SWH_API_TOKEN", "") or None
-        self.export_path = Path(
-            os.environ.get("EXPORT_PATH", "public/AWESOME.md")
-        ).resolve()
+        self.export_dir = Path(os.environ.get("EXPORT_DIR", "public")).resolve()
         self.session_lifetime_seconds = int(
             os.environ.get("STARS_SESSION_TTL", str(60 * 60))
         )
@@ -50,7 +48,7 @@ class Config:
     def ensure_dirs(self) -> None:
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.session_dir.mkdir(parents=True, exist_ok=True)
-        self.export_path.parent.mkdir(parents=True, exist_ok=True)
+        self.export_dir.mkdir(parents=True, exist_ok=True)
 
     def require_secure_secret(self) -> None:
         if self.secret_key in INSECURE_SECRET_KEYS:

@@ -1,9 +1,10 @@
-"""AWESOME.md renderer."""
+"""stars.md / stars.sql export renderers."""
 
 from __future__ import annotations
 
 import sqlite3
 from datetime import UTC, datetime
+from pathlib import Path
 
 from stars import swh_client
 from stars.db import UNCATEGORIZED
@@ -19,6 +20,7 @@ def _fmt_date(ts: int) -> str:
 
 
 def render(conn: sqlite3.Connection) -> str:
+    """Render curated list as Markdown (stars.md)."""
     lines: list[str] = [
         "# Awesome Mirrors",
         "",
@@ -76,6 +78,90 @@ def render(conn: sqlite3.Connection) -> str:
     return "\n".join(lines)
 
 
-def write_export(conn: sqlite3.Connection, path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(render(conn), encoding="utf-8")
+def _sql_literal(value: object) -> str:
+    if value is None:
+        return "NULL"
+    if isinstance(value, bool):
+        return "1" if value else "0"
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, float):
+        return str(int(value)) if value.is_integer() else repr(value)
+    text = str(value).replace("'", "''")
+    return f"'{text}'"
+
+
+def _sql_insert(table: str, columns: tuple[str, ...], row: sqlite3.Row) -> str:
+    vals = ", ".join(_sql_literal(row[c]) for c in columns)
+    cols = ", ".join(columns)
+    return f"INSERT INTO {table} ({cols}) VALUES ({vals});"
+
+
+def render_sql(conn: sqlite3.Connection) -> str:
+    """Dump content tables as SQLite SQL (never includes users)."""
+    generated = datetime.now(tz=UTC).strftime("%Y-%m-%d %H:%M UTC")
+    lines: list[str] = [
+        "-- stars content export (no users)",
+        f"-- Generated {generated}",
+        "PRAGMA foreign_keys = OFF;",
+        "BEGIN;",
+        "DELETE FROM source_categories;",
+        "DELETE FROM swh_cache;",
+        "DELETE FROM sources;",
+        "DELETE FROM categories;",
+    ]
+
+    cat_cols = ("slug", "name", "description", "color")
+    for row in conn.execute(
+        "SELECT slug, name, description, color FROM categories ORDER BY slug"
+    ):
+        lines.append(_sql_insert("categories", cat_cols, row))
+
+    src_cols = (
+        "slug",
+        "name",
+        "original_url",
+        "description",
+        "notes",
+        "created_at",
+        "updated_at",
+    )
+    for row in conn.execute(
+        """
+        SELECT slug, name, original_url, description, notes, created_at, updated_at
+        FROM sources ORDER BY slug
+        """
+    ):
+        lines.append(_sql_insert("sources", src_cols, row))
+
+    sc_cols = ("source_slug", "category_slug")
+    for row in conn.execute(
+        """
+        SELECT source_slug, category_slug FROM source_categories
+        ORDER BY source_slug, category_slug
+        """
+    ):
+        lines.append(_sql_insert("source_categories", sc_cols, row))
+
+    cache_cols = ("original_url", "status", "checked_at", "check_count")
+    for row in conn.execute(
+        """
+        SELECT original_url, status, checked_at, check_count
+        FROM swh_cache ORDER BY original_url
+        """
+    ):
+        lines.append(_sql_insert("swh_cache", cache_cols, row))
+
+    lines.extend(["COMMIT;", "PRAGMA foreign_keys = ON;", ""])
+    return "\n".join(lines)
+
+
+def write_exports(conn: sqlite3.Connection, export_dir) -> tuple[Path, Path]:
+    """Write stars.md and stars.sql under export_dir."""
+    export_dir = Path(export_dir)
+    export_dir.mkdir(parents=True, exist_ok=True)
+    md_path = export_dir / "stars.md"
+    sql_path = export_dir / "stars.sql"
+    md_path.write_text(render(conn), encoding="utf-8")
+    sql_path.write_text(render_sql(conn), encoding="utf-8")
+    return md_path, sql_path

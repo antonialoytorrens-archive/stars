@@ -77,10 +77,16 @@ def test_source_crud_and_export(auth_client):
     listing = auth_client.get("/sources")
     assert b"Proj" in listing.data or b"example" in listing.data
 
-    md = auth_client.get("/AWESOME.md")
+    md = auth_client.get("/stars.md")
     assert md.status_code == 200
     assert b"Awesome Mirrors" in md.data
     assert b"github.com/example/proj" in md.data
+
+    sql = auth_client.get("/stars.sql")
+    assert sql.status_code == 200
+    assert b"INSERT INTO sources" in sql.data
+    assert b"INSERT INTO users" not in sql.data
+    assert b"password_hash" not in sql.data
 
     css = auth_client.get("/categories.css")
     assert css.status_code == 200

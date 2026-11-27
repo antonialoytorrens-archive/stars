@@ -34,7 +34,7 @@ def create_app(config: Config | None = None, *, testing: bool = False) -> Flask:
         DATABASE=str(cfg.database),
         DATA_DIR=str(cfg.data_dir),
         SWH_API_TOKEN=cfg.swh_api_token,
-        EXPORT_PATH=str(cfg.export_path),
+        EXPORT_DIR=str(cfg.export_dir),
         SESSION_TYPE="cachelib",
         SESSION_CACHELIB=FileSystemCache(
             str(cfg.session_dir), threshold=500, mode=0o700
