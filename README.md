@@ -3,8 +3,6 @@
 Personal tool for curating an awesome list of upstream projects, checked
 against [Software Heritage](https://www.softwareheritage.org/).
 
-Dependencies come from **Debian Trixie** system packages (no venv / pip).
-
 Environment is read from process env, then local `.env`, then
 `/etc/stars/stars.conf`.
 
@@ -47,7 +45,7 @@ Open `http://127.0.0.1:48889/login`.
 |--------|---------|
 | `make run` | uvicorn (`stars.asgi:app`) |
 | `make test` / `make coverage` | pytest (+ fail under 90%) |
-| `make format` / `make lint` | ruff (optional; not in Debian archive) |
+| `make format` / `make lint` | ruff (optional) |
 | `make swh-checker` | one SWH sweep |
 | `make export` | write `public/AWESOME.md` |
 | `make sonarqube` | coverage XML + pysonar (optional) |

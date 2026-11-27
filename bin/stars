@@ -1,11 +1,12 @@
-#!/bin/sh
-set -e
-# shellcheck disable=SC1091
-[ -f /etc/stars/stars.conf ] && . /etc/stars/stars.conf
-export STARS_SECRET_KEY STARS_BIND STARS_PORT STARS_DATA_DIR STARS_DATABASE
-export SWH_API_TOKEN EXPORT_PATH
-export PYTHONPATH="${PYTHONPATH:-/opt/stars}"
-BIND="${STARS_BIND:-127.0.0.1}"
-PORT="${STARS_PORT:-48889}"
-cd /opt/stars
-exec python3 -m uvicorn stars.asgi:app --host "$BIND" --port "$PORT" --workers 1
+#!/usr/bin/python3
+"""System entrypoint for Stars."""
+
+from __future__ import annotations
+
+import sys
+
+sys.path.insert(0, "/opt/stars")
+
+from stars.cli import main  # noqa: E402
+
+raise SystemExit(main())

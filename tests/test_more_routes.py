@@ -122,13 +122,15 @@ def test_asgi_import():
     assert app is not None
 
 
-def test_cli_help():
+def test_cli_defaults_to_serve():
     from stars.cli import main
 
-    try:
-        main([])
-    except SystemExit as exc:
-        assert exc.code != 0
+    with mock.patch("uvicorn.run") as run:
+        assert main([]) == 0
+        run.assert_called_once()
+        kwargs = run.call_args.kwargs
+        assert kwargs["workers"] == 1
+        assert "stars.asgi:app" in run.call_args.args
 
 
 def test_insecure_secret_rejected(tmp_path, monkeypatch):

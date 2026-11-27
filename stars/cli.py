@@ -1,11 +1,17 @@
-"""CLI entry: stars serve | create-user helpers via scripts preferred."""
+"""CLI entry: stars [serve] — create-user helpers via scripts preferred."""
 
 from __future__ import annotations
 
 import argparse
+import sys
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    # Service binary `/usr/bin/stars` runs with no args → serve.
+    if not argv or argv[0].startswith("-"):
+        argv = ["serve", *argv]
+
     parser = argparse.ArgumentParser(prog="stars")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
